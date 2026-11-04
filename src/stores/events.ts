@@ -13,23 +13,22 @@ export const useEventsStore = defineStore("events", () => {
 
   // getters
   // TODO B1: byId should return a function (id: number) => the event with that id, or undefined
-  const byId = computed(() => (_id: number): CampusEvent | undefined => {
-    return events.value.find(e => e.id === _id);
-  });
+ const byId = computed(() => (id: number): CampusEvent | undefined =>
+  events.value.find(e => e.id === id));
 
   // actions
   // TODO B2: load all events with eventsApi.list().
   //   before the request: status "loading", error null
   //   on success:         store the events, status "success"
   //   on failure:         error = the error's message, status "error"
- async function fetchAll() {
+async function fetchAll() {
   status.value = "loading";
   error.value = null;
   try {
     events.value = await eventsApi.list();
     status.value = "success";
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Something went wrong.";
+    error.value = e instanceof Error ? e.message : String(e);
     status.value = "error";
   }
 }

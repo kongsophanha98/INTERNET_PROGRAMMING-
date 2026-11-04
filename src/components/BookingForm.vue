@@ -34,26 +34,26 @@ function onSubmit() {
 </script>
 
 <template>
-  <!-- TODO C5: v-model each input (seats with v-model.number);
-       show each error in a <p class="error"> under its field, only after the first submit;
-       disable the button and show "Booking..." while pending -->
   <form novalidate @submit.prevent="onSubmit">
     <label>
       Name
-      <input name="name" autocomplete="name" />
+      <input v-model="form.name" name="name" autocomplete="name" />
     </label>
+    <p v-if="submitted && errors.name" class="error">{{ errors.name }}</p>
 
     <label>
       Email
-      <input name="email" type="email" autocomplete="email" />
+      <input v-model="form.email" name="email" type="email" autocomplete="email" />
     </label>
+    <p v-if="submitted && errors.email" class="error">{{ errors.email }}</p>
 
     <label>
       Seats
-      <input name="seats" type="number" min="1" max="4" />
+      <input v-model.number="form.seats" name="seats" type="number" min="1" max="4" />
     </label>
+    <p v-if="submitted && errors.seats" class="error">{{ errors.seats }}</p>
 
-    <button type="submit">Book</button>
+    <button type="submit" :disabled="pending">{{ pending ? "Booking..." : "Book" }}</button>
   </form>
 </template>
 

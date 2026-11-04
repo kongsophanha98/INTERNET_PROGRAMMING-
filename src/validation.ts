@@ -14,14 +14,11 @@ export function validateBooking(form: BookingInput, seatsLeft: number): FormErro
   const errors: FormErrors<BookingInput> = {};
   if (form.name.trim().length < 2) errors.name = "Enter your name (at least 2 characters).";
   if (!EMAIL.test(form.email.trim())) errors.email = "Enter a valid email address.";
-
   const max = Math.min(MAX_SEATS_PER_BOOKING, seatsLeft);
   if (!Number.isInteger(form.seats) || form.seats < 1) errors.seats = "Book at least 1 seat.";
-  else if (form.seats > max) errors.seats = `You can book at most ${max} seat${max === 1 ? "" : "s"}.`;
-
+  else if (form.seats > max) errors.seats = `You can book at most ${max} ${max === 1 ? "seat" : "seats"}.`;
   return errors;
 }
-
 export function validateEvent(form: EventInput, now = new Date()): FormErrors<EventInput> {
   const errors: FormErrors<EventInput> = {};
   if (form.title.trim().length < 3) errors.title = "Title must be at least 3 characters.";
