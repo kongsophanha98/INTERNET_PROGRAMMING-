@@ -1,22 +1,294 @@
-# Week 6 practice: a REST API with NestJS
+# Campus Events API
 
-The Campus Events API. Data is kept in memory this week (it resets when the server restarts);
-week 7 moves it to PostgreSQL.
+A RESTful backend for managing campus events and student bookings. This project is built with **NestJS** and **TypeScript** for the Week 6 Internet Programming lab.
 
-Requires Node 24 LTS (npm 11).
+The API supports event discovery and management, booking creation and cancellation, request validation, and HTTP error handling. Data is currently stored **in memory**, so changes are reset whenever the server restarts.
+
+## Features
+
+### Events
+- List all events, sorted by start time.
+- Filter events by category.
+- Search event titles and locations.
+- Retrieve an event by ID.
+- Create, update, and delete events.
+- Validate event data before accepting requests.
+
+### Bookings
+- Create a booking for an existing event.
+- Book between 1 and 4 seats per booking.
+- Prevent bookings that exceed an event's remaining capacity.
+- List bookings, newest first.
+- Cancel a booking and return its seats to the event.
+
+### API behaviour
+- JSON request and response bodies.
+- Consistent HTTP status codes for success and errors.
+- DTO-based request validation using `class-validator`.
+- Unknown request-body fields are rejected.
+- CORS is configured for the Vue development server at `http://localhost:5173` by default.
+
+## Technologies
+
+- [NestJS](https://nestjs.com/) — Node.js server-side framework
+- TypeScript — application language
+- `class-validator` — DTO validation
+- `class-transformer` — request transformation
+- Vitest — unit and end-to-end tests
+- Supertest — HTTP-level API testing
+
+## Requirements
+
+- Node.js 24
+- npm 11
+
+Check your installed versions:
 
 ```bash
-npm install
-npm run start:dev    # http://localhost:3000, restarts when you save
-npm test             # unit tests (services): 8 tests
-npm run test:e2e     # HTTP tests (status codes, validation): 13 tests
+node --version
+npm --version
 ```
 
-Read `docs/api-contract.md` first: it is the specification the tests check.
+## Getting started
 
-- **A** `src/events/dto/create-event.dto.ts`: validation rules
-- **B** `src/events/events.service.ts` and `events.controller.ts`: create, update, delete
-- **C** `src/bookings/`: booking rules, including 409 when there are not enough seats
+1. Open a terminal in the project directory (`campus-events-api-week06`).
+2. Install dependencies:
 
-`requests.http` has ready-made requests for the VS Code REST Client extension.
-You are done when both test commands pass and `npm run build` shows no errors.
+   ```bash
+   npm install
+   ```
+
+3. Start the development server:
+
+   ```bash
+   npm run start:dev
+   ```
+
+4. The API will be available at:
+
+   ```text
+   http://localhost:3000
+   ```
+
+The development server watches for file changes and restarts automatically.
+
+To use a different port, set the `PORT` environment variable. The allowed frontend origin can be changed with `WEB_ORIGIN`.
+
+## API endpoints
+
+Base URL: `http://localhost:3000`
+
+All request bodies should be JSON and use the `Content-Type: application/json` header where a body is required.
+
+### Events
+
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| GET | `/events` | List events | `200 OK` |
+| GET | `/events?category=workshop` | Filter by category | `200 OK` |
+| GET | `/events?search=workshop` | Search event titles and locations | `200 OK` |
+| GET | `/events/:id` | Get one event | `200 OK` |
+| POST | `/events` | Create an event | `201 Created` |
+| PATCH | `/events/:id` | Update supplied event fields | `200 OK` |
+| DELETE | `/events/:id` | Delete an event | `204 No Content` |
+
+Supported categories are `talk`, `workshop`, `social`, and `sport`.
+
+#### Create an event
+
+`POST /events`
+
+```json
+{
+  "title": "Campus Tech Talk",
+  "category": "talk",
+  "startsAt": "2026-12-01T18:00:00.000Z",
+  "location": "Student Hall",
+  "capacity": 50,
+  "description": "A talk about technology and software development."
+}
+```
+
+The server generates the event `id` and initializes `booked` to `0`. Clients cannot set those fields.
+
+#### Update an event
+
+`PATCH /events/2`
+
+Send only the fields that need to change:
+
+```json
+{
+  "capacity": 40
+}
+```
+
+The other event fields remain unchanged.
+
+### Bookings
+
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| GET | `/bookings` | List bookings, newest first | `200 OK` |
+| POST | `/events/:id/bookings` | Create a booking for an event | `201 Created` |
+| DELETE | `/bookings/:id` | Cancel a booking and return its seats | `204 No Content` |
+
+#### Create a booking
+
+`POST /events/2/bookings`
+
+```json
+{
+  "name": "Dara",
+  "email": "dara@example.com",
+  "seats": 2
+}
+```
+
+A successful booking increases the event's `booked` count by the number of seats reserved.
+
+#### Cancel a booking
+
+`DELETE /bookings/1`
+
+A successful cancellation removes the booking and decreases the related event's `booked` count by the number of seats that booking reserved.
+
+## Validation rules
+
+### Event fields
+
+| Field | Rule |
+|---|---|
+| `title` | String, 3–100 characters |
+| `category` | Must be `talk`, `workshop`, `social`, or `sport` |
+| `startsAt` | Strict ISO 8601 date string |
+| `location` | String, 1–100 characters |
+| `capacity` | Integer from 1 to 1000 |
+| `description` | Optional string, maximum 500 characters |
+| `id` | Generated by the server |
+| `booked` | Managed by the server; cannot be supplied by the client |
+
+### Booking fields
+
+| Field | Rule |
+|---|---|
+| `name` | String, 2–100 characters |
+| `email` | Valid email address |
+| `seats` | Integer from 1 to 4 |
+
+The API validates requests on the server, even if a frontend form performs its own validation. This prevents clients from bypassing the rules by sending requests directly.
+
+## HTTP status codes
+
+| Status | Meaning | Example |
+|---|---|---|
+| `200` | OK | Event or booking list retrieved; event updated |
+| `201` | Created | Event or booking created |
+| `204` | No Content | Event or booking deleted |
+| `400` | Bad Request | Invalid ID, invalid field, or unknown field |
+| `404` | Not Found | Requested event or booking does not exist |
+| `409` | Conflict | Requested booking exceeds remaining event capacity |
+
+Errors use NestJS's standard response structure. For example:
+
+```json
+{
+  "statusCode": 409,
+  "message": "Only 2 seat(s) left",
+  "error": "Conflict"
+}
+```
+
+## Testing
+
+Run the unit tests:
+
+```bash
+npm test
+```
+
+Run the end-to-end tests:
+
+```bash
+npm run test:e2e
+```
+
+Run the production build:
+
+```bash
+npm run build
+```
+
+Additional useful commands:
+
+```bash
+npm run test:watch
+npm run test:cov
+npm run lint
+npm run format
+```
+
+The end-to-end tests send HTTP requests to the NestJS application and check routes, response codes, validation, booking capacity, seat restoration, and CORS behaviour.
+
+## Testing requests manually
+
+The project includes a [`requests.http`](./requests.http) file with sample requests.
+
+In Visual Studio Code:
+
+1. Install the **REST Client** extension.
+2. Open `requests.http`.
+3. Start the API.
+4. Click **Send Request** above a request to execute it.
+
+On Windows PowerShell, use `curl.exe` rather than `curl` if following curl examples, because `curl` may resolve to a PowerShell alias.
+
+## Project structure
+
+```text
+campus-events-api-week06/
+├── docs/
+│   └── api-contract.md
+├── src/
+│   ├── bookings/
+│   │   ├── dto/
+│   │   │   └── create-booking.dto.ts
+│   │   ├── booking.entity.ts
+│   │   ├── bookings.controller.ts
+│   │   ├── bookings.module.ts
+│   │   └── bookings.service.ts
+│   ├── events/
+│   │   ├── dto/
+│   │   │   ├── create-event.dto.ts
+│   │   │   ├── list-events.query.ts
+│   │   │   └── update-event.dto.ts
+│   │   ├── event.entity.ts
+│   │   ├── events.controller.ts
+│   │   ├── events.module.ts
+│   │   ├── events.service.ts
+│   │   └── seed.ts
+│   ├── app.module.ts
+│   ├── main.ts
+│   └── setup.ts
+├── test/
+│   └── api.e2e-spec.ts
+├── requests.http
+├── package.json
+└── README.md
+```
+
+- **Controllers** map HTTP requests to service methods.
+- **Services** contain the application logic and manage the in-memory data.
+- **DTOs** define and validate incoming request data.
+- **Entities/interfaces** describe the event and booking data structures.
+- **`setup.ts`** configures global validation and CORS.
+- **`docs/api-contract.md`** describes the API contract.
+
+## Current limitations
+
+- Data is stored in memory; it is not persistent.
+- The API does not include authentication or role-based authorization in this version.
+- Pagination is not implemented.
+- This is a learning/lab implementation, not a production-ready event booking platform.
+
+These features are outside the scope of the current Week 6 version and may be introduced in later weeks.
