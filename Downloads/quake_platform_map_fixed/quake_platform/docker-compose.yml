@@ -1,0 +1,9 @@
+# Requires DATABASE_URL to be set to a Supabase PostgreSQL connection-pool URL.
+services:
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to a Supabase PostgreSQL connection string}
+    ports: ["8010:8010"]
+    volumes:
+      - ./frontend/assets/overlays:/app/frontend/assets/overlays

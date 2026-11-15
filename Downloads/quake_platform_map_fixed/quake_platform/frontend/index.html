@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b141b">
+  <title>Japan Earthquake Explorer</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="vendor/leaflet.markercluster/MarkerCluster.css">
+  <link rel="stylesheet" href="vendor/leaflet.markercluster/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Japan Earthquake Explorer home">
+        <span class="brand-mark" aria-hidden="true">震</span>
+        <span><strong>Japan Earthquake Explorer</strong><small>Seismic activity monitor</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span id="connection-pill" class="status-pill status-wait" role="status">Connecting to feeds</span>
+        <span id="updated-pill" class="updated-pill">Last successful sync: <strong id="last-updated">Not available · UTC</strong></span>
+        <button id="refresh" class="button button-quiet" type="button">Refresh data</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="stale-banner" class="notice notice-warning" role="alert" hidden></div>
+      <div id="request-error" class="notice notice-error" role="alert" hidden></div>
+
+      <section class="summary-cards" aria-label="Earthquake summary">
+        <article class="summary-card"><span class="card-label">Total earthquakes</span><strong id="summary-total">—</strong><small id="summary-window">Filtered time window</small></article>
+        <article class="summary-card"><span class="card-label">Strongest event</span><strong id="summary-strongest">—</strong><small id="summary-strongest-place">Magnitude</small></article>
+        <article class="summary-card"><span class="card-label">Average magnitude</span><strong id="summary-average">—</strong><small>Within current filters</small></article>
+        <article class="summary-card"><span class="card-label">Latest event <span class="utc-label">UTC</span></span><strong id="summary-latest-time">—</strong><small id="summary-latest-place">No matching events</small></article>
+      </section>
+      <p id="coverage-summary" class="coverage-summary" aria-live="polite"></p>
+
+      <div class="dashboard-grid">
+        <details id="filter-panel" class="surface filter-panel" open>
+          <summary class="panel-heading">Filters <span class="filter-hint">Choose a time window and area</span></summary>
+          <form id="filters" autocomplete="off">
+            <label>Timeframe
+              <select id="f-timeframe" name="timeframe"></select>
+            </label>
+            <fieldset id="custom-range" hidden>
+              <legend>Custom time window <span class="utc-label">UTC</span></legend>
+              <label>Start <input id="f-start" type="datetime-local" step="1"></label>
+              <label>End <input id="f-end" type="datetime-local" step="1"></label>
+            </fieldset>
+            <div class="field-pair">
+              <label>Min magnitude <input id="f-min-mag" type="number" min="-2" max="10" step="0.1"></label>
+              <label>Max magnitude <input id="f-max-mag" type="number" min="-2" max="10" step="0.1" placeholder="Any"></label>
+            </div>
+            <div class="field-pair">
+              <label>Min depth (km) <input id="f-min-depth" type="number" min="0" max="1000" step="1"></label>
+              <label>Max depth (km) <input id="f-max-depth" type="number" min="0" max="1000" step="1" placeholder="Any"></label>
+            </div>
+            <label>Region <select id="f-region" name="region"></select></label>
+            <label>Source <select id="f-source" name="source"></select></label>
+            <label>Search place
+              <input id="f-search" type="search" placeholder="e.g. Kumamoto" maxlength="120">
+            </label>
+            <label class="check-row"><input id="f-archive" type="checkbox"> Include research archive</label>
+            <div class="filter-actions">
+              <button class="button button-primary" type="submit">Apply filters</button>
+              <button id="reset-filters" class="button button-quiet" type="button">Reset</button>
+            </div>
+          </form>
+          <section class="feed-section" aria-labelledby="feed-heading">
+            <h2 id="feed-heading" class="subheading">Data sources</h2>
+            <ul id="health" class="health" aria-label="Data feed status"></ul>
+            <small id="coverage-note" class="muted"></small>
+          </section>
+        </details>
+
+        <section class="main-column">
+          <section class="surface map-panel" aria-labelledby="map-heading">
+            <div class="section-heading map-heading">
+              <div><h2 id="map-heading">Earthquakes in Japan</h2><p id="map-count" class="muted" aria-live="polite">Loading events…</p></div>
+              <div class="map-actions">
+                <label class="compact-label">Colour by
+                  <select id="colour-mode" aria-label="Colour by">
+                    <option value="magnitude">Magnitude</option>
+                    <option value="depth">Depth</option>
+                  </select>
+                </label>
+                <button id="reset-view" class="button button-quiet" type="button">Reset view</button>
+              </div>
+            </div>
+            <div class="legend-row" id="map-legend" aria-label="Earthquake map legend"></div>
+            <p id="tile-note" class="tile-note" role="status" hidden></p>
+            <div class="map-wrap">
+              <div id="map" role="application" aria-label="Map of earthquakes in Japan"></div>
+              <div id="map-message" class="map-message" hidden></div>
+              <div id="map-error" class="map-error" hidden role="alert"></div>
+            </div>
+            <p id="map-cap-note" class="cap-note" hidden></p>
+          </section>
+
+          <section class="surface chart-panel" aria-labelledby="chart-heading">
+            <div class="section-heading"><div><h2 id="chart-heading">Earthquake activity</h2><p id="chart-caption" class="muted">Events grouped by time</p></div></div>
+            <div id="activity-chart" class="activity-chart" role="img" aria-label="Earthquake activity chart"></div>
+          </section>
+
+          <section class="surface events-panel" aria-labelledby="events-heading">
+            <div class="section-heading events-heading">
+              <div><h2 id="events-heading">Earthquake events</h2><p id="events-count" class="muted">Loading events…</p></div>
+              <div class="pagination" aria-label="Event list pagination">
+                <button id="previous-page" class="button button-quiet" type="button" disabled>Previous</button>
+                <span id="page-label">Page 1</span>
+                <button id="next-page" class="button button-quiet" type="button" disabled>Next</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Magnitude</th><th scope="col">Place / region</th><th scope="col">Depth</th><th scope="col">Time <span class="utc-label">UTC</span></th><th scope="col">Source</th></tr></thead>
+                <tbody id="event-rows"><tr><td colspan="5" class="empty-row">Loading events…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="surface timeline-panel" aria-labelledby="timeline-heading">
+            <div class="section-heading"><div><h2 id="timeline-heading">Timeline playback</h2><p class="muted">Play or scrub through the filtered map events in chronological order.</p></div></div>
+            <div class="timeline-controls">
+              <button id="play" class="button button-primary" type="button">Play</button>
+              <canvas id="strip" tabindex="0" role="slider" aria-label="Earthquake timeline" aria-valuemin="0"></canvas>
+            </div>
+            <p id="readout" class="muted" aria-live="polite"></p>
+          </section>
+        </section>
+
+        <aside id="detail-panel" class="surface detail-panel" aria-labelledby="detail-heading">
+          <div class="section-heading"><div><h2 id="detail-heading">Event details</h2><p id="detail-empty" class="muted">Select a marker or event to inspect it.</p></div></div>
+          <div id="detail-content" hidden>
+            <h3 id="p-title" class="detail-title"></h3>
+            <dl id="p-facts" class="facts"></dl>
+            <section id="p-radar" class="radar-section" aria-label="NISAR radar products">
+              <h3>NISAR radar products</h3>
+              <p class="muted">Select an event to check for radar overlays.</p>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

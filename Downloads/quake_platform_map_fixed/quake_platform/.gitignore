@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+*.db
+.venv/
+# big radar rasters: commit only the small PNG overlays
+data/raw/
+*.h5
+*.tif
+!data/validation/*.tif
+.pytest_cache/
