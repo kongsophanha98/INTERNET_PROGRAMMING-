@@ -1,0 +1,68 @@
+// The database design for Campus Events.
+// After changing this file run: npx prisma migrate dev --name <what-changed>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ORGANISER
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String    @db.VarChar(100)
+  // Never the password itself: an argon2 hash of it
+  passwordHash String
+  role         Role      @default(STUDENT)
+  createdAt    DateTime  @default(now())
+  bookings     Booking[]
+  events       Event[]
+}
+
+enum Category {
+  talk
+  workshop
+  social
+  sport
+}
+
+model Event {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(100)
+  category    Category
+  startsAt    DateTime
+  location    String    @db.VarChar(100)
+  capacity    Int
+  booked      Int       @default(0)
+  description String    @default("") @db.VarChar(500)
+  createdAt   DateTime  @default(now())
+  bookings    Booking[]
+  // The organiser who created the event; only they may change or delete it
+  organiserId Int
+  organiser   User      @relation(fields: [organiserId], references: [id])
+
+  @@index([startsAt])
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  seats     Int
+  createdAt DateTime @default(now())
+  eventId   Int
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  // The name and email now come from the user who booked
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([userId])
+}
