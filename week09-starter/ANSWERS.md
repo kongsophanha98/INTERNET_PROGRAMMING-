@@ -1,0 +1,16 @@
+# Week 9 Security Audit — Answers
+
+## 1. Prisma `contains` vs. Hand-Written Raw SQL
+Prisma's `contains` (with `mode: 'insensitive'`) builds a parameterized query where the user's search string is sent as a separate bound parameter rather than interpolated into the SQL command string. The database receives a fixed SQL template (such as `WHERE ... ILIKE $1`) and treats the input purely as data, even if it includes quotes or SQL keywords. By contrast, concatenating `search` directly into `$queryRawUnsafe` lets input break out of string literals and alter the SQL structure or statements the database executes.
+
+## 2. `ValidationPipe` (`whitelist: true`) and the `role` Field
+`whitelist: true` strips properties that are not declared on the DTO class, rather than rejecting them or filtering out properties that are defined on the DTO. Because `RegisterDto` explicitly included `role` with validation decorators, `ValidationPipe` treated `role` as a valid DTO property and kept it on the validated object passed to `AuthService.register`. Removing `role` from `RegisterDto` (alongside `forbidNonWhitelisted: true` and hardcoding `role: 'STUDENT'` in the service) caused `role` to be rejected with `400 Bad Request` and prevented self-assigned privilege escalation.
+
+## 3. `Authorization` Header vs. Cookies for CSRF
+Browsers automatically attach cookies to cross-site requests, which allows another site to trigger authenticated state-changing requests (CSRF), whereas `Authorization: Bearer <token>` headers are not sent automatically by the browser. Because client JavaScript must explicitly attach the token from storage or memory to the `Authorization` header, an external origin cannot force the browser to include credentials automatically. If you moved the token into a cookie, you would need `HttpOnly` and `Secure` flags, `SameSite` (`Lax` or `Strict`), and anti-CSRF protection (such as CSRF tokens) for state-changing requests.
+
+## 4. What CORS Protects—and What It Does Not
+CORS does not stop a server from receiving a request or returning a `200` response; it tells the victim's browser whether cross-origin JavaScript is allowed to read the response. It protects authenticated cross-origin data reads in browsers by omitting or restricting `Access-Control-Allow-Origin` for untrusted origins. It does not protect against non-browser clients (such as `curl` or scripts), blind state-changing cross-origin requests if CSRF defenses are missing, or missing server-side authentication and authorization checks.
+
+## 5. Rate Limiting Behind Nginx (`127.0.0.1`) and How to Fix It
+When requests are proxied through Nginx on the same host, the backend can see `127.0.0.1` as the client IP, which groups all users' attempts into a single shared rate-limit counter for `127.0.0.1` (blocking everyone after a few failed logins or skewing per-IP limits). To fix this, configure Nginx to pass the real client IP (for example via `X-Forwarded-For` or `X-Real-IP`) and enable proxy trust (`trust proxy` in Express/Nest) so rate limiting uses the real client IP. Only trust forwarded headers from your known proxy hops so external callers cannot spoof their IP address directly.
