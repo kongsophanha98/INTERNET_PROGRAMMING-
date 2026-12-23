@@ -1,0 +1,55 @@
+// One place that knows how to talk to the API: base URL, JSON, the token, errors.
+const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+// The auth store sets these. http.ts does not import the store, so it stays easy to test.
+let token: string | null = null;
+let onUnauthorized: () => void = () => {};
+
+export function setAuthToken(value: string | null) {
+  token = value;
+}
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
+// Nest errors look like { statusCode, message: string | string[], error }
+async function errorMessage(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    if (Array.isArray(body.message)) return body.message.join(" ");
+    if (typeof body.message === "string") return body.message;
+  } catch {
+    // not JSON
+  }
+  return `Request failed: ${res.status} ${res.statusText}`;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(BASE_URL + path, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        // Send the token with every request once logged in
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    // fetch only rejects when there is no response at all
+    throw new ApiError(0, "Cannot reach the server. Is it running?");
+  }
+  // A 401 on a request that carried a token means the token expired: log out
+  if (res.status === 401 && token) onUnauthorized();
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}

@@ -1,0 +1,64 @@
+# Open in VS Code with the "REST Client" extension and click "Send Request".
+@api = http://localhost:3000
+
+### Log in as the student. Copy accessToken from the response into @token below.
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "dara@example.edu", "password": "student-pass" }
+
+### REST Client can also read it from the named request above:
+@token = {{login.response.body.accessToken}}
+
+### Who am I?
+GET {{api}}/auth/me
+Authorization: Bearer {{token}}
+
+### Without a token: expect 401
+GET {{api}}/bookings
+
+### Book 2 seats as the student
+POST {{api}}/events/2/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "seats": 2 }
+
+### My bookings
+GET {{api}}/bookings
+Authorization: Bearer {{token}}
+
+### A student may not create events: expect 403
+POST {{api}}/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Pitch Night", "category": "social", "startsAt": "2026-12-01T18:00:00.000Z", "location": "Student Hall", "capacity": 50 }
+
+### Log in as the organiser
+# @name orgLogin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "organiser@example.edu", "password": "organiser-pass" }
+
+### Create an event as the organiser: expect 201
+POST {{api}}/events
+Authorization: Bearer {{orgLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{ "title": "Pitch Night", "category": "social", "startsAt": "2026-12-01T18:00:00.000Z", "location": "Student Hall", "capacity": 50 }
+
+### Register a new student
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{ "email": "lina@example.edu", "password": "a-long-password", "name": "Lina" }
+
+### Week 9: one booking (only your own; try another user's id for 403)
+GET {{api}}/bookings/1
+Authorization: Bearer {{token}}
+
+### Week 9: an injection attempt is just a search string (200, [])
+GET {{api}}/events?search=x'%20OR%20'1'%3D'1
